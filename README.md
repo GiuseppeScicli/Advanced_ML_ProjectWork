@@ -1,4 +1,4 @@
-# Adavanced_ML_ProjectWork
+# Advanced_ML_ProjectWork
 
 Questo repository e' organizzato per un progetto di machine learning in R: analisi dei dati, preparazione del dataset, addestramento dei modelli e valutazione finale.
 

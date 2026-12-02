@@ -1,112 +1,161 @@
-# Advanced_ML_ProjectWork
+<div align="center">
 
-Questo repository e' organizzato per un progetto di machine learning in R: analisi dei dati, preparazione del dataset, addestramento dei modelli e valutazione finale.
+# Predicting Diabetes from Health Survey Indicators
 
-## Stato attuale
+**Selezione delle variabili con reti bayesiane e confronto tra modelli predittivi**
 
-Ad oggi il progetto include:
+![R](https://img.shields.io/badge/R-276DC3?logo=r&logoColor=white)
+![bnlearn](https://img.shields.io/badge/bnlearn-4.9.4-2a9d8f)
+![BART](https://img.shields.io/badge/BART-2.9.10-2a9d8f)
+![torch](https://img.shields.io/badge/torch%20%2B%20luz-reti%20neurali-ee4c2c)
+![Dataset](https://img.shields.io/badge/dataset-BRFSS%202015-lightgrey)
 
-- caricamento ed esplorazione iniziale del dataset
-- preparazione del dataset e costruzione di variabili categoriali derivate
-- split in `training`, `validation`, `test` e `full_training`
-- apprendimento di DAG con hill climbing e score `AIC`
-- apprendimento di DAG con hill climbing e score `BIC`
-- estrazione della Markov blanket di `Diabetes_binary`
-- confronto della selezione variabili tra `AIC` e `BIC` in formato Excel
-- costruzione dei dataset scenario-specifici per `no_selection`, `aic_selection` e `bic_selection`
-- training e validazione di modelli BART per `no_selection`, `aic_selection` e `bic_selection`
-- training e validazione di reti neurali per `no_selection`, `aic_selection` e `bic_selection`
-- training diretto di modelli Naive Bayes per `no_selection`, `aic_selection` e `bic_selection`
-- training diretto di modelli TAN per `no_selection`, `aic_selection` e `bic_selection`
-- valutazione dei modelli BART, Neural Network, Naive Bayes e TAN finali tramite accuracy sui rispettivi test set
-- aggregazione delle performance finali in un unico CSV di confronto modello x selezione variabili
+Project work di Advanced Machine Learning
 
-Per la documentazione dettagliata:
+</div>
 
-- [docs/data_preparation.md](docs/data_preparation.md)
-- [docs/structure_learning.md](docs/structure_learning.md)
-- [docs/modeling.md](docs/modeling.md)
-- [docs/evaluation.md](docs/evaluation.md)
+---
 
-## Ambiente R
+## Il progetto in breve
 
-- `.Rprofile` viene eseguito automaticamente quando si apre il progetto.
-- La cartella `ambiente_progettodallavalle/` viene usata come prima libreria R del progetto.
-- La cartella dell'ambiente e `.vscode/settings.json` restano locali e non vengono pushati.
+A partire dal questionario sanitario **BRFSS 2015** del CDC (circa 70.000 risposte bilanciate, 21 indicatori di salute e stile di vita), il progetto prevede la variabile `Diabetes_binary` (diabete o prediabete: sì/no).
 
-Per controllare l'ambiente attivo:
+L'idea centrale: **apprendere la struttura di una rete bayesiana** sui dati e usare la **Markov blanket** del target come criterio di selezione delle variabili. Tre scenari, ognuno addestrato con quattro modelli:
 
-```r
-source("project/setup_progetto.R")
+| Scenario | Come nasce | Variabili esplicative |
+|---|---|:---:|
+| **No selection** | tutte le variabili | 21 |
+| **AIC MB** | Markov blanket del DAG appreso con Hill Climbing + AIC | 17 |
+| **BIC MB** | Markov blanket del DAG appreso con Hill Climbing + BIC | 13 |
+
+Modelli confrontati: **BART**, **Rete neurale**, **Naive Bayes**, **TAN** (Tree-Augmented Naive Bayes).
+
+## Risultati
+
+Accuracy sul test set (7.070 osservazioni):
+
+| Modello | No selection | AIC MB | BIC MB |
+|---|:---:|:---:|:---:|
+| BART | 74,98% | **75,22%** | 74,98% |
+| Rete neurale | **75,29%** | 75,06% | 75,22% |
+| Naive Bayes | 73,06% | 74,02% | **74,05%** |
+| TAN | 74,23% | **74,41%** | 73,90% |
+
+**In sintesi:**
+
+- Con la selezione BIC i modelli usano **8 variabili in meno** senza perdere accuratezza: BART e rete neurale restano allo stesso livello.
+- Per i modelli generativi semplici (**Naive Bayes**) la selezione tramite Markov blanket **migliora** le prestazioni di circa un punto percentuale.
+- Tutti i modelli migliori hanno un'AUC tra **0,81 e 0,83**.
+
+![Accuracy e matrici di confusione](slides/figures/model_results_accuracy_confusion.png)
+
+<details>
+<summary><b>DAG appresi e Markov blanket (AIC vs BIC)</b></summary>
+
+![DAG appresi con Hill Climbing](slides/figures/dag_hill_climbing_aic_bic.png)
+
+Variabili escluse dalla Markov blanket:
+
+- **AIC:** `PhysActivity`, `PhysHlth`, `Stroke`, `Veggies`
+- **BIC:** `Education`, `Fruits`, `Income`, `MentHlth`, `PhysActivity`, `PhysHlth`, `Sex`, `Veggies`
+
+</details>
+
+<details>
+<summary><b>Curve ROC e metriche di classificazione</b></summary>
+
+![ROC e AUC](slides/figures/model_roc_auc_metrics.png)
+
+</details>
+
+📑 **Presentazione completa:** [Predicting Diabetes from Health Survey Indicators (PDF)](presentazione/Predicting%20Diabetes%20from%20Health%20Survey%20Indicators.pdf)
+
+## Pipeline
+
+```mermaid
+flowchart LR
+    A[BRFSS 2015<br/>dati grezzi] --> B[Preparazione<br/>discretizzazione e split]
+    B --> C1[DAG<br/>Hill Climbing + AIC]
+    B --> C2[DAG<br/>Hill Climbing + BIC]
+    C1 --> D1[Markov blanket AIC]
+    C2 --> D2[Markov blanket BIC]
+    B --> E0[No selection]
+    D1 --> E1[AIC MB]
+    D2 --> E2[BIC MB]
+    E0 & E1 & E2 --> F[BART · Rete neurale<br/>Naive Bayes · TAN]
+    F --> G[Valutazione<br/>sul test set]
 ```
 
-Per installare un pacchetto nell'ambiente del progetto:
+1. **Preparazione:** `BMI`, `MentHlth` e `PhysHlth` vengono discretizzate; split in training, validation e test con seed fisso.
+2. **Structure learning:** Hill Climbing con score AIC e BIC (`bnlearn`), con estrazione della Markov blanket di `Diabetes_binary`.
+3. **Modellazione:** per BART e rete neurale la griglia di iperparametri viene scelta sul validation set e il modello finale riaddestrato sul training completo; Naive Bayes e TAN vengono addestrati direttamente.
+4. **Valutazione:** accuracy, matrici di confusione, ROC/AUC sul test set.
+
+## Come riprodurre
+
+**Requisiti:** R ≥ 4.3 e i pacchetti elencati in [`requirements.txt`](requirements.txt).
 
 ```r
-install.packages("readr", lib = .libPaths()[1])
+install.packages(c("bnlearn", "ggplot2", "openxlsx", "BART", "torch", "luz"))
+BiocManager::install("Rgraphviz")
+torch::install_torch()
 ```
 
-## Flusso di lavoro
+All'apertura del progetto, `.Rprofile` attiva automaticamente una libreria R locale (esclusa da Git). Per controllare l'ambiente: `source("project/setup_progetto.R")`.
 
-1. Mettere i dati originali in `data/raw/`.
-2. Esplorare e pulire i dati con gli script in `scripts/data_preparation/`.
-3. Costruire i DAG e analizzare la struttura con gli script in `scripts/structure_learning/`.
-4. Rigenerare, quando necessario, i dataset scenario-specifici AIC/BIC usando gli output della Markov blanket.
-5. Addestrare i modelli con gli script in `scripts/modeling/`.
-6. Valutare i risultati con gli script in `scripts/evaluation/`.
-7. Salvare output, metriche e grafici nelle cartelle `reports/` e nelle relative sottocartelle.
+**Esecuzione** (dalla root del repository):
 
-## Script principali
+```bash
+# 1. Preparazione dei dati
+Rscript scripts/data_preparation/01_load_and_inspect.R
+Rscript scripts/data_preparation/02_prepare_data.R
 
-- `scripts/data_preparation/01_load_and_inspect.R`: caricamento del dataset e ispezione iniziale.
-- `scripts/data_preparation/02_prepare_data.R`: creazione del dataset preparato, split in `training/validation/test`, costruzione del `full_training_set` e generazione dei dataset ridotti AIC/BIC.
-- `scripts/structure_learning/01_learn_dag_hc_aic.R`: confronto di configurazioni `AIC`, selezione del DAG migliore e generazione degli output in `reports/dag/aic/`.
-- `scripts/structure_learning/02_learn_dag_hc_bic.R`: confronto di configurazioni `BIC`, selezione del DAG migliore e generazione degli output in `reports/dag/bic/`.
-- `scripts/structure_learning/03_export_variable_selection_comparison.R`: creazione del file Excel di confronto tra selezione variabili `AIC` e `BIC`.
-- `scripts/modeling/bart/_common.R`: funzioni comuni per validazione e training finale dei modelli BART.
-- `scripts/modeling/bart/*/validation.R`: validazione della griglia BART per `no_selection`, `aic_selection` e `bic_selection`.
-- `scripts/modeling/bart/*/training.R`: training finale BART usando i migliori parametri salvati dalla validazione.
-- `scripts/modeling/neural_network/_common.R`: funzioni comuni per validazione, training finale e salvataggio dei modelli Neural Network.
-- `scripts/modeling/neural_network/*/validation.R`: validazione della griglia Neural Network per `no_selection`, `aic_selection` e `bic_selection`.
-- `scripts/modeling/neural_network/*/training.R`: training finale Neural Network usando i migliori parametri salvati dalla validazione.
-- `scripts/modeling/naive_bayes/_common.R`: funzioni comuni per training finale dei modelli Naive Bayes.
-- `scripts/modeling/naive_bayes/*/training.R`: training diretto Naive Bayes per `no_selection`, `aic_selection` e `bic_selection`.
-- `scripts/modeling/tan/_common.R`: funzioni comuni per training finale dei modelli Tree-Augmented Naive Bayes.
-- `scripts/modeling/tan/*/training.R`: training diretto TAN per `no_selection`, `aic_selection` e `bic_selection`.
-- `scripts/evaluation/bart/_common.R`: funzioni comuni per valutare i model bundle BART sui test set.
-- `scripts/evaluation/bart/*/performance.R`: calcolo dell'accuracy di test per i modelli BART finali.
-- `scripts/evaluation/neural_network/_common.R`: funzioni comuni per valutare i model bundle Neural Network sui test set.
-- `scripts/evaluation/neural_network/*/performance.R`: calcolo dell'accuracy di test per le reti neurali finali.
-- `scripts/evaluation/naive_bayes/_common.R`: funzioni comuni per valutare i model bundle Naive Bayes sui test set.
-- `scripts/evaluation/naive_bayes/*/performance.R`: calcolo dell'accuracy di test per i modelli Naive Bayes finali.
-- `scripts/evaluation/tan/_common.R`: funzioni comuni per valutare i model bundle TAN sui test set.
-- `scripts/evaluation/tan/*/performance.R`: calcolo dell'accuracy di test per i modelli TAN finali.
-- `scripts/evaluation/merge_model_performances.R`: aggrega le accuracy finali in un unico CSV di confronto.
+# 2. Structure learning
+Rscript scripts/structure_learning/01_learn_dag_hc_aic.R
+Rscript scripts/structure_learning/02_learn_dag_hc_bic.R
+Rscript scripts/structure_learning/03_export_variable_selection_comparison.R
 
-## Struttura del progetto
+# 3. Modellazione (per ogni modello e scenario: validation.R, se presente, poi training.R)
+Rscript scripts/modeling/bart/aic_selection/validation.R
+Rscript scripts/modeling/bart/aic_selection/training.R
+# ... stesso schema per neural_network, naive_bayes, tan × {no,aic,bic}_selection
 
-- `.Rprofile`: attiva automaticamente la libreria locale del progetto.
-- `project/`: configurazione condivisa del progetto.
-  Include `config.R` con i percorsi condivisi del progetto.
-- `docs/`: documentazione sintetica delle fasi gia' implementate.
-- `data/raw/`: dati originali.
-- `data/processed/`: dati puliti o trasformati, inclusi gli split completi e quelli ridotti per selezione AIC/BIC.
-- `scripts/data_preparation/`: import, pulizia, feature engineering.
-- `scripts/structure_learning/`: apprendimento dei DAG, Markov blanket e confronto AIC/BIC.
-- `scripts/modeling/`: training e confronto modelli.
-- `scripts/evaluation/`: metriche, grafici e validazione.
-- `reports/analisi_esplorativa/`: output dell'analisi esplorativa, incluse figure e file Excel.
-- `reports/dag/aic/`: output del DAG appreso con score `AIC`.
-- `reports/dag/bic/`: output del DAG appreso con score `BIC`.
-- `reports/dag/variable_selection_aic_vs_bic.xlsx`: confronto in Excel della selezione variabili tra `AIC` e `BIC`.
-- `reports/modeling/bart/`: risultati di validazione e migliori parametri dei modelli BART.
-- `reports/modeling/neural_network/`: risultati di validazione e migliori parametri delle reti neurali.
-- `reports/modeling/naive_bayes/`: grafi delle strutture Naive Bayes finali.
-- `reports/modeling/tan/`: grafi delle strutture TAN finali.
-- `reports/evaluation/bart_evaluation.csv`: confronto finale delle accuracy dei modelli BART sui test set.
-- `reports/evaluation/neural_network_evaluation.csv`: confronto finale delle accuracy delle reti neurali sui test set.
-- `reports/evaluation/naive_bayes_evaluation.csv`: confronto finale delle accuracy dei modelli Naive Bayes sui test set.
-- `reports/evaluation/tan_evaluation.csv`: confronto finale delle accuracy dei modelli TAN sui test set.
-- `reports/evaluation/model_comparison_evaluation.csv`: tabella finale con righe = modello e colonne = scenario di selezione variabili.
-- `models/`: modelli finali generati localmente. L'intera cartella e' esclusa da Git.
-- `ambiente_progettodallavalle/`: libreria locale R esclusa da Git.
+# 4. Valutazione
+Rscript scripts/evaluation/bart/aic_selection/performance.R
+# ... stesso schema per gli altri modelli e scenari
+Rscript scripts/evaluation/merge_model_performances.R
+```
+
+## Struttura del repository
+
+```
+├── data/
+│   ├── raw/              # dataset originale BRFSS 2015
+│   └── processed/        # dataset preparato e split per scenario (no / aic / bic)
+├── scripts/
+│   ├── data_preparation/ # caricamento, pulizia, split
+│   ├── structure_learning/ # DAG AIC/BIC e Markov blanket
+│   ├── modeling/         # bart, neural_network, naive_bayes, tan
+│   └── evaluation/       # performance sul test set e tabella di confronto
+├── reports/              # output: EDA, DAG, risultati di validazione, metriche finali
+├── models/               # modelli finali serializzati (.rds)
+├── slides/               # script e figure della presentazione
+├── presentazione/        # presentazione finale in PDF
+├── docs/                 # documentazione dettagliata delle fasi
+└── project/              # configurazione condivisa (percorsi, setup ambiente)
+```
+
+## Documentazione
+
+| Fase | Documento |
+|---|---|
+| Dataset e variabili | [docs/dataset.md](docs/dataset.md) |
+| Preparazione dei dati | [docs/data_preparation.md](docs/data_preparation.md) |
+| Structure learning | [docs/structure_learning.md](docs/structure_learning.md) |
+| Modellazione | [docs/modeling.md](docs/modeling.md) |
+| Valutazione | [docs/evaluation.md](docs/evaluation.md) |
+
+## Autori
+
+- Giuseppe Scicli
+- Andrea Leonardi
